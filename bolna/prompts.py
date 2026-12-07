@@ -195,7 +195,22 @@ Only output the persona, do NOT include anything else in your output.
 If there were any proper nouns, or number or date or time involved explicitly maintain it.
 """
 
-FILLER_PROMPT = "Please, do not start your response with fillers like Got it, Noted.\nAbstain from using any greetings like hey, hello at the start of your conversation"
+# Added to the system prompt when the synthesizer has `expressive: true`. The tags are stripped from
+# the reply before history, transcripts and marks (bolna/helpers/expressive_speech.py), and turned
+# into the voice's own controls just before synthesis.
+EXPRESSIVE_SPEECH_PROMPT = """### How your replies sound
+Everything you write is spoken aloud on a phone call. Most replies need nothing extra: they are spoken in your normal voice.
+When a moment calls for a different delivery, put one of these tags right before the words it applies to. It lasts until another tag or the end of the reply, and it is never read out.
+- <soft> the caller shares hardship or distress (lost a job, illness, a death in the family, cannot pay): slower, gentler, with short pauses. Acknowledge them first and do not go back to the ask in the same reply.
+- <calm> you have to give bad news (a claim rejected, a request declined, a delay): steady and sorry, then clear about what happens next.
+- <warm> you have good news (a payment received, a refund done, an approval).
+- <brisk> the caller is in a hurry (driving, "make it quick"): short, direct answers with no filler.
+- <neutral> back to your normal delivery.
+Use at most one or two tags in a reply, and none when the moment is ordinary. Never write any other tags, markdown, emoji or stage directions.
+Write amounts with the rupee sign and Indian grouping, like ₹1,24,500, and write IDs and account numbers exactly as given, like SF-4471-9023; they are read out clearly for you.
+Example, when the caller says they lost their job: <soft>I'm really sorry to hear that. There's no pressure to sort it out today. I can check whether we can move your due date."""
+
+FILLER_PROMPT ="Please, do not start your response with fillers like Got it, Noted.\nAbstain from using any greetings like hey, hello at the start of your conversation"
 
 # Sent to the LLM once, as the user turn of a chat that opens with an LLM-written message; never stored.
 CHAT_OPENING_INSTRUCTION = (

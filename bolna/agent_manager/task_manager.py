@@ -76,6 +76,7 @@ from bolna.helpers.function_calling_helpers import (
     validate_outbound_url,
 )
 from bolna.helpers.prompt_transcript import with_prompt_transcript
+from bolna.helpers.expressive_speech import NEUTRAL as NEUTRAL_TONE, SpeechMarkupParser, strip_markup
 from bolna.helpers.conversation_history import ConversationHistory
 from .base_manager import BaseManager
 from .interruption_manager import InterruptionManager
@@ -2719,7 +2720,20 @@ class TaskManager(BaseManager):
         notes = "### Note:\n"
         if self._is_conversation_task() and self.use_fillers:
             notes += f"1.{FILLER_PROMPT}\n"
+        notes += self._expressive_speech_notes()
         return f"{enriched_prompt}\n{notes}\n{DATE_PROMPT.format(today, current_time, current_timezone)}"
+
+    @property
+    def expressive_speech(self):
+        """The synthesizer is set to voice the LLM's tone tags (see bolna/helpers/expressive_speech.py)."""
+        task_config = getattr(self, "task_config", None) or {}
+        synthesizer = (task_config.get("tools_config") or {}).get("synthesizer") or {}
+        if not synthesizer.get("expressive"):
+            return False
+        return self._is_conversation_task() and not getattr(self, "turn_based_conversation", False)
+
+    def _expressive_speech_notes(self):
+        return f"\n{EXPRESSIVE_SPEECH_PROMPT}\n" if self.expressive_speech else ""
 
     async def load_prompt(self, assistant_name, task_id, local, **kwargs):
         if self.task_config["task_type"] == "webhook":
@@ -2788,6 +2802,7 @@ class TaskManager(BaseManager):
             if self._is_conversation_task() and self.use_fillers:
                 notes = "### Note:\n"
                 notes += f"1.{FILLER_PROMPT}\n"
+            notes += self._expressive_speech_notes()
 
             final_prompt = f"\n## Agent Prompt:\n\n{enriched_prompt}\n{notes}\n\n## Transcript:\n"
             self.prompts["system_prompt"] = final_prompt
@@ -2817,6 +2832,7 @@ class TaskManager(BaseManager):
                 if self._is_conversation_task() and self.use_fillers:
                     notes = "### Note:\n"
                     notes += f"1.{FILLER_PROMPT}\n"
+                notes += self._expressive_speech_notes()
                 self.multilingual_prompts[lang_code] = f"\n## Agent Prompt:\n\n{enriched}\n{notes}\n\n## Transcript:\n"
             logger.info(f"Loaded multilingual prompts for languages: {list(self.multilingual_prompts.keys())}")
 
@@ -4792,6 +4808,9 @@ class TaskManager(BaseManager):
         self.tools["input"].reset_response_heard_by_user()
 
         llm_response, function_tool, function_tool_message = "", "", ""
+        # Expressive speech: strips the LLM's tone tags from each chunk before history, transcripts and
+        # marks see it, and hands the synthesizer where the tone changes (meta_info["tone_spans"]).
+        speech_markup = SpeechMarkupParser() if self.expressive_speech else None
         actual_input_tokens, actual_output_tokens, actual_reasoning_tokens, actual_cached_tokens = (
             None,
             None,
@@ -5039,6 +5058,8 @@ class TaskManager(BaseManager):
                     if latency:
                         fc_latency_dict = latency.model_dump()
                         textual_response = data.textual_response if hasattr(data, "textual_response") else None
+                        if speech_markup is not None:
+                            textual_response = strip_markup(textual_response)
                         self._stamp_llm_latency_dict(
                             fc_latency_dict,
                             meta_info,
@@ -5109,6 +5130,12 @@ class TaskManager(BaseManager):
                         self.llm_latencies.turn_latencies[-1] = latency_dict
                     else:
                         self.llm_latencies.turn_latencies.append(latency_dict)
+
+                if speech_markup is not None:
+                    raw_data = data
+                    data, meta_info["tone_spans"] = speech_markup.feed(data, final=bool(end_of_llm_stream))
+                    if data != raw_data:
+                        logger.info(f"Expressive speech: LLM wrote {raw_data!r}, kept {data!r}, tones {meta_info['tone_spans']}")
 
                 llm_response += " " + data
 
@@ -8312,6 +8339,10 @@ class TaskManager(BaseManager):
         if not first_push or sequence_id in (None, -1) or meta_info.get("message_category"):
             return None
         if not meta_info.get("end_of_llm_stream") or not text or not text.strip():
+            return None
+        # The cache keys on the words alone, so a reply spoken in a tone would replay in that tone
+        # wherever the same words come up again; only plain delivery is stored or replayed.
+        if any(tone != NEUTRAL_TONE for _, tone in meta_info.get("tone_spans") or ()):
             return None
         wire_format = self.__fixed_line_wire_format()
         synth = self.tools["synthesizer"]

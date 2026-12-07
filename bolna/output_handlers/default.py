@@ -69,6 +69,11 @@ class DefaultOutputHandler:
     def get_provider(self):
         return self.io_provider
 
+    async def set_stream_sid(self, stream_id):
+        # The welcome path calls this on every output handler before speaking first. A websocket
+        # client has no telephony stream id; store it for parity with the telephony handlers.
+        self.stream_sid = stream_id
+
     def set_hangup_sent(self):
         self.is_last_hangup_chunk_sent = True
 

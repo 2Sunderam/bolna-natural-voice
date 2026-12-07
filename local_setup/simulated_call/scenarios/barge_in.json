@@ -1,0 +1,11 @@
+{
+  "name": "barge_in",
+  "description": "Caller cuts in while the agent is reading out the amount, so history must keep only what was heard.",
+  "caller_voice_id": "c63361f8-d142-4c62-8da7-8f8149d973d6",
+  "turns": [
+    { "say": "Yes, go ahead." },
+    { "say": "How much do I still owe in total, and what is my loan account number?" },
+    { "say": "Sorry, wait, can you say that again?", "barge_in_after_ms": 1500 },
+    { "say": "Okay, thanks." }
+  ]
+}

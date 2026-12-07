@@ -186,9 +186,13 @@ async def websocket_endpoint(agent_id: str, websocket: WebSocket, user_agent: st
         traceback.print_exc()
         raise HTTPException(status_code=404, detail="Agent not found")
 
-    # The quickstart client plays raw PCM at 24 kHz, as a web call does; without this flag the
-    # synthesizer streams telephony mulaw at 8 kHz, which the client plays as static.
-    assistant_manager = AssistantManager(agent_config, websocket, agent_id, is_web_based_call=True)
+    # The quickstart client plays raw PCM at 24 kHz; synthesizers default to telephony mulaw at 8 kHz,
+    # which it plays as static. (is_web_based_call would also fix the format, but it leaves the welcome
+    # message to the web dashboard, so the server would never speak first.)
+    # enforce_streaming=False: without it the transcriber assumes the dashboard's containerized browser
+    # audio and leaves encoding/sample_rate off the Deepgram URL, so the client's raw 16 kHz PCM is never
+    # decoded and Deepgram closes the stream, which ends the call.
+    assistant_manager = AssistantManager(agent_config, websocket, agent_id, use_mulaw=False, enforce_streaming=False)
 
     try:
         async for index, task_output in assistant_manager.run(local=True):

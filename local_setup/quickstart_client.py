@@ -12,6 +12,7 @@ import numpy as np
 from dotenv import load_dotenv
 import os
 import queue
+import threading
 
 load_dotenv()
 # Argument parsing
@@ -79,72 +80,94 @@ async def emitter(ws):
         logging.debug("Audio frame sent to WebSocket server")
 
 
-def audio_callback(outdata, frames, time, status):
+# Playback state, shared with the sounddevice callback thread. The server follows every audio chunk
+# with a mark and treats a mark echoed back as "the caller heard everything before it", so a mark is
+# echoed only once the playhead passes the audio queued ahead of it.
+playback_lock = threading.Lock()
+pending_audio = []  # int16 arrays not yet handed to the sound card
+queued_samples = 0  # samples ever queued
+played_samples = 0  # samples ever played
+pending_marks = []  # (sample position the mark follows, mark name)
+ws_conn = None
 
-    try:
-        data = audio_queue.get_nowait()
-        data = data.reshape(-1, 1)
-    except queue.Empty:
-        outdata.fill(0)
-    else:
-        if len(data) < len(outdata):
-            outdata[: len(data)] = data
-            outdata[len(data) :] = 0
-        else:
-            outdata[:] = data
+
+def audio_callback(outdata, frames, time, status):
+    global played_samples
+    out = outdata[:, 0]
+    filled = 0
+    with playback_lock:
+        while filled < frames and pending_audio:
+            head = pending_audio[0]
+            take = min(len(head), frames - filled)
+            out[filled : filled + take] = head[:take]
+            filled += take
+            if take == len(head):
+                pending_audio.pop(0)
+            else:
+                pending_audio[0] = head[take:]
+        played_samples += filled
+    out[filled:] = 0
 
 
 def start_audio_stream():
-    stream = sd.OutputStream(samplerate=24000, channels=1, dtype=np.int16, callback=audio_callback, blocksize=8192)
+    stream = sd.OutputStream(samplerate=24000, channels=1, dtype=np.int16, callback=audio_callback, blocksize=2048)
     stream.start()
     return stream
 
 
 async def play_audio():
-
+    """Echo each mark back to the server once the audio queued before it has played."""
     while True:
         try:
-            global chunks
-            if len(chunks) > 0:
-                chunk = chunks.pop(0)
-                audio = base64.b64decode(chunk)
-                print(f"Adjusted audio length: {len(audio)}")
-                if len(audio) % 2 != 0:
-                    print(f"Audio chunk length is odd: {len(audio)}")
-                    audio = audio[:-1]
-                print(f"Adjusted audio length: {len(audio)}")
-                audio_data = np.frombuffer(audio, dtype=np.int16)
-                audio_queue.put(audio_data)
-            else:
-                await asyncio.sleep(0.1)
+            with playback_lock:
+                due = [name for position, name in pending_marks if position <= played_samples]
+                pending_marks[:] = [(position, name) for position, name in pending_marks if position > played_samples]
+            for name in due:
+                await ws_conn.send(json.dumps({"type": "mark", "name": name}))
+            await asyncio.sleep(0.02)
         except Exception as e:
             print(f"Error in playing audio: {e}")
 
 
 async def receiver(ws):
-    global chunks, play_audio_task
+    global queued_samples, played_samples
     while True:
         try:
-            response = await ws.recv()
-            response = json.loads(response)
-            logging.info(f"{response.keys()}")
-            if response["type"] != "audio":
-                print(response)
+            response = json.loads(await ws.recv())
 
             if response["type"] == "clear":
-                logging.info(f"Got interrupt message and clearing chunks\n\n\n")
-                if len(chunks) > 0:
-                    logging.info("Stopping the current frame")
-                    chunks.clear()
-                    play_audio_task.cancel()
-                    await asyncio.sleep(0)  # Yield control to allow task cancellation to complete
-                    play_audio_task = asyncio.create_task(play_audio())
+                # Barge-in: drop audio not yet played. Its marks are never echoed, so the server
+                # keeps only what the caller actually heard.
+                logging.info("Got interrupt message, dropping unplayed audio")
+                with playback_lock:
+                    pending_audio.clear()
+                    pending_marks.clear()
+                    queued_samples = played_samples
                 continue
-            if response["data"] is None:
-                continue
-            b64_audio = response["data"]
-            chunks.append(b64_audio)
 
+            if response["type"] == "mark":
+                with playback_lock:
+                    pending_marks.append((queued_samples, response["name"]))
+                continue
+
+            if response["type"] != "audio":
+                print(response)
+                continue
+
+            if response.get("data") is None:
+                continue
+            audio = base64.b64decode(response["data"])
+            if len(audio) % 2 != 0:
+                audio = audio[:-1]
+            samples = np.frombuffer(audio, dtype=np.int16)
+            with playback_lock:
+                pending_audio.append(samples)
+                queued_samples += len(samples)
+
+        except websockets.exceptions.ConnectionClosed as e:
+            # The server ended the call; retrying recv() on a closed socket loops forever.
+            logging.info(f"Server closed the connection: {e}")
+            os._exit(0)
         except Exception as e:
             logging.error(e)
 
@@ -162,7 +185,8 @@ async def main():
         headers = None
     # websockets 14+ renamed extra_headers to additional_headers.
     async with websockets.connect(uri, open_timeout=None, additional_headers=headers) as ws:
-        global play_audio_task
+        global play_audio_task, ws_conn
+        ws_conn = ws
         tasks = [microphone(), emitter(ws), receiver(ws)]
         play_audio_task = asyncio.create_task(play_audio())
         await asyncio.gather(*tasks)

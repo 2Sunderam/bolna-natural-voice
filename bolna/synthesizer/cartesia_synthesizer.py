@@ -11,6 +11,7 @@ from websockets.exceptions import InvalidHandshake
 
 from .stream_synthesizer import StreamSynthesizer
 from bolna.constants import CARTESIA_VOLUME_MAX, CARTESIA_VOLUME_MIN, CARTESIA_VOLUME_MODELS
+from bolna.helpers.expressive_speech import CartesiaProsody
 from bolna.helpers.logger_config import configure_logger
 from bolna.helpers.ssl_context import get_ssl_context
 from bolna.helpers.utils import cartesia_supports_pronunciation_dict
@@ -37,6 +38,8 @@ class CartesiaSynthesizer(StreamSynthesizer):
         speed=1.0,
         volume=1.0,
         pronunciation_dict_id=None,
+        normalization=None,
+        expressive=False,
         **kwargs,
     ):
         super().__init__(
@@ -60,6 +63,13 @@ class CartesiaSynthesizer(StreamSynthesizer):
                 self.pronunciation_dict_id = pronunciation_dict_id
             else:
                 logger.warning(f"Cartesia model {model} does not support pronunciation dictionaries; not sending one")
+        # How numbers, dates and currency are read ("en-IN": ₹1,24,500 -> "one lakh twenty-four thousand
+        # five hundred rupees"), separately from the accent that `language` picks. None leaves it to Cartesia.
+        self.normalization = normalization
+        # Expressive speech: tone spans from the LLM become inline speed/volume/break/emotion tags and
+        # IDs are spelled. Off, the text goes to Cartesia exactly as before.
+        self.prosody = CartesiaProsody(language=language, speed=speed, volume=self.volume) if expressive else None
+        self._push_spans = None
         self.use_mulaw = kwargs.get("use_mulaw", True)  # web/freeswitch pass False → raw PCM @sampling_rate
         self.stream = True
 
@@ -88,8 +98,17 @@ class CartesiaSynthesizer(StreamSynthesizer):
         return "mulaw"
 
     def _sender_text(self, text):
-        """Cartesia joins pieces exactly as sent, so restore the space dropped at each LLM cut."""
-        return self.with_cut_space(text)
+        """Cartesia joins pieces exactly as sent, so restore the space dropped at each LLM cut.
+
+        With expressive speech on, this is the only place the voice markup is added: the text the
+        marks carry (meta_info["text"], set in _push_stream) stays the clean words.
+        """
+        if self.prosody is None or not text:
+            return self.with_cut_space(text)
+        voice_text = self.prosody.render(text, self._push_spans)
+        if voice_text != text:
+            logger.info(f"Expressive speech: voice sent {voice_text!r} for {text!r}")
+        return voice_text + " " if " " in text else voice_text
 
     def _on_push(self, meta_info, text):
         """Fresh context_id on turn/sequence change or after the previous finalized. The handoff
@@ -103,11 +122,17 @@ class CartesiaSynthesizer(StreamSynthesizer):
         elif self.turn_id != meta_info.get("turn_id", 0) or self.sequence_id != meta_info.get("sequence_id", 0):
             self._update_context(meta_info)
         self.context_finalized = meta_info.get("end_of_llm_stream", False)
+        # Read by _sender_text, which _push_stream calls right after this hook.
+        self._push_spans = meta_info.get("tone_spans")
 
     def _update_context(self, meta_info):
         self.context_id = str(uuid.uuid4())
         self.turn_id = meta_info.get("turn_id", 0)
         self.sequence_id = meta_info.get("sequence_id", 0)
+        # Inline speed/volume tags last for a context; a new context starts at the agent's base voice.
+        prosody = getattr(self, "prosody", None)
+        if prosody is not None:
+            prosody.reset()
         logger.info(
             f"Cartesia new context_id={self.context_id} turn_id={self.turn_id} sequence_id={self.sequence_id} request_id={self.ws_request_id}"
         )
@@ -159,6 +184,8 @@ class CartesiaSynthesizer(StreamSynthesizer):
         # Every message of a context must carry the same fields, the closing empty one included.
         if self.pronunciation_dict_id:
             payload["pronunciation_dict_id"] = self.pronunciation_dict_id
+        if self.normalization:
+            payload["normalization"] = self.normalization
         if text:
             payload["continue"] = True
         return payload
@@ -339,6 +366,8 @@ class CartesiaSynthesizer(StreamSynthesizer):
         }
         if self.pronunciation_dict_id:
             payload["pronunciation_dict_id"] = self.pronunciation_dict_id
+        if self.normalization:
+            payload["normalization"] = self.normalization
         headers = {"X-API-Key": self.api_key, "Cartesia-Version": "2024-06-10"}
         async with aiohttp.ClientSession() as session:
             async with session.post(self.api_url, headers=headers, json=payload) as response:

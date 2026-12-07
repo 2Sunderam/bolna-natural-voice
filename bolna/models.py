@@ -287,6 +287,9 @@ class CartesiaConfig(StandardVoiceConfig):
     pronunciation_dict_id: Optional[str] = None
     # Set on save from the customer's dictionary contents: Cartesia edits keep the ID, so cached clips key on this.
     pronunciation_dict_fingerprint: Optional[str] = None
+    # Reading conventions for numbers, dates and currency, apart from the accent `language` picks:
+    # "en-IN" reads ₹1,24,500 as "one lakh twenty-four thousand five hundred rupees".
+    normalization: Optional[str] = None
 
 
 class RimeConfig(StandardVoiceConfig):
@@ -527,6 +530,9 @@ class Synthesizer(BaseModel):
     caching: Optional[bool] = True
     # Word -> say-as pairs to build a provider dictionary from; synthesis applies dictionaries by ID only.
     pronunciation_rules: Optional[PronunciationRules] = None
+    # Expressive speech: the LLM may mark a stretch of a reply soft, calm, warm or brisk, and the
+    # synthesizer voices it (Cartesia). Tags are always stripped before history and transcripts.
+    expressive: Optional[bool] = False
     # Tried in order when the provider in use fails mid-call.
     fallbacks: Optional[Annotated[List["Synthesizer"], AfterValidator(no_nested_fallbacks)]] = None
 

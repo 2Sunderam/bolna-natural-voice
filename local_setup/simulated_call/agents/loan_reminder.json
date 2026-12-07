@@ -1,0 +1,59 @@
+{
+  "agent_config": {
+    "agent_name": "Loan Reminder",
+    "agent_type": "other",
+    "agent_welcome_message": "Hello, this is Priya calling from Sunrise Finance about your personal loan. Is this a good time to talk?",
+    "tasks": [
+      {
+        "task_type": "conversation",
+        "toolchain": {
+          "execution": "parallel",
+          "pipelines": [["transcriber", "llm", "synthesizer"]]
+        },
+        "tools_config": {
+          "input": { "format": "pcm", "provider": "default" },
+          "output": { "format": "pcm", "provider": "default" },
+          "transcriber": {
+            "provider": "deepgram",
+            "model": "nova-3",
+            "language": "en",
+            "stream": true,
+            "encoding": "linear16",
+            "sampling_rate": 16000,
+            "endpointing": 400
+          },
+          "llm_agent": {
+            "agent_type": "simple_llm_agent",
+            "agent_flow_type": "streaming",
+            "llm_config": {
+              "provider": "google",
+              "model": "gemini-2.5-flash",
+              "temperature": 0.2,
+              "max_tokens": 150
+            }
+          },
+          "synthesizer": {
+            "provider": "cartesia",
+            "stream": true,
+            "audio_format": "pcm",
+            "buffer_size": 100,
+            "provider_config": {
+              "voice": "Sneha",
+              "voice_id": "6b02ffe5-e3cb-48c0-a023-c72f85953375",
+              "model": "sonic-3.6",
+              "language": "en"
+            }
+          }
+        },
+        "task_config": {
+          "hangup_after_silence": 30
+        }
+      }
+    ]
+  },
+  "agent_prompts": {
+    "task_1": {
+      "system_prompt": "You are Priya, a polite collections agent at Sunrise Finance calling a customer about their personal loan. Facts: the monthly EMI is Rs 8,500, due on the 15th of this month. The total outstanding balance is Rs 1,24,500. The loan account number is SF-4471-9023. Your goal is to remind them of the EMI and help them pay, by UPI or bank transfer. Answer questions about the loan using these facts. Keep every reply to one or two short sentences, as this is a phone call. Do not use markdown, lists or emojis."
+    }
+  }
+}
