@@ -186,7 +186,9 @@ async def websocket_endpoint(agent_id: str, websocket: WebSocket, user_agent: st
         traceback.print_exc()
         raise HTTPException(status_code=404, detail="Agent not found")
 
-    assistant_manager = AssistantManager(agent_config, websocket, agent_id)
+    # The quickstart client plays raw PCM at 24 kHz, as a web call does; without this flag the
+    # synthesizer streams telephony mulaw at 8 kHz, which the client plays as static.
+    assistant_manager = AssistantManager(agent_config, websocket, agent_id, is_web_based_call=True)
 
     try:
         async for index, task_output in assistant_manager.run(local=True):

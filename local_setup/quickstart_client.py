@@ -160,7 +160,8 @@ async def main():
         }
     else:
         headers = None
-    async with websockets.connect(uri, open_timeout=None, extra_headers=headers) as ws:
+    # websockets 14+ renamed extra_headers to additional_headers.
+    async with websockets.connect(uri, open_timeout=None, additional_headers=headers) as ws:
         global play_audio_task
         tasks = [microphone(), emitter(ws), receiver(ws)]
         play_audio_task = asyncio.create_task(play_audio())
