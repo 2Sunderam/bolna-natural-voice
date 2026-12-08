@@ -113,4 +113,12 @@ The full suite also passes: `.venv/bin/python -m pytest tests -q`, 4052 passed.
 
 ## How I used AI tools
 
-<!-- In your own words: what you asked Claude Code to do, what you checked by ear or by reading the code, and what you rejected or rewrote. -->
+I used AI (Claude Code) as a working partner, not as the designer. The thinking and the design were mine; the AI did the mechanical part: writing the syntax, wiring the code into the pipeline, and running the tests and simulated calls.
+
+The ideas I brought and decided on:
+
+- **Let the LLM mark the tone.** A short block in the system prompt teaches it five neutral tags and when to use them, so the model that understands the conversation also decides how a line should sound.
+- **Parse the tags out of the stream.** A parser strips the tags as the reply streams in, so history, the transcript and barge-in only ever see clean words.
+- **Send the tone straight to the voice.** The parsed tones become Cartesia's own controls (speed, volume, pauses) at the last step before the text goes to the TTS.
+
+I judged the results by ear: I listened to every probe clip and both recordings, and chose the settings, such as the soft speed, from what I heard rather than from a transcript.
