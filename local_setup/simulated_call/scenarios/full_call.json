@@ -1,0 +1,15 @@
+{
+  "name": "full_call",
+  "description": "One loan-reminder call that walks through every moment: the caller is driving (brisk), asks for the balance and account number (amount read in lakh, ID read in groups), then shares that they lost their job (pause, slower, softer, no ask), and the agent moves the due date (good news, a little brighter). Same caller audio and same prompt for before and after; only the synthesizer's expressive switch differs.",
+  "caller_voice_id": "c63361f8-d142-4c62-8da7-8f8149d973d6",
+  "turns": [
+    { "say": "I'm driving right now, so please make it quick. What is this about?" },
+    { "say": "Okay. How much do I owe in total, and what is my loan account number?" },
+    {
+      "say": "Honestly... I lost my job last month. I can't pay this week.",
+      "speak": "<emotion value=\"sad\"/><speed ratio=\"0.9\"/>Honestly... I lost my job last month. I can't pay this week."
+    },
+    { "say": "Is there any way you can give me a little more time?" },
+    { "say": "Thank you. That really helps." }
+  ]
+}

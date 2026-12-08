@@ -84,3 +84,16 @@ def test_mark_carries_sent_ts_like_telephony():
     # wait_for_current_message and the ack/latency paths all filter on sent_ts.
     _, mark, _ = _run()
     assert all(m["sent_ts"] > 0 for m in mark.get_chunk_marks())
+
+
+def test_mark_carries_turn_and_response_like_telephony():
+    # A streaming voice's marks carry no text, so on a barge-in sync_history groups the unheard
+    # marks by turn_id to work out what was heard. Without turn_id it skips the trim and history
+    # keeps the whole reply, heard or not.
+    mark = MarkEventMetaData()
+    handler = DefaultOutputHandler(websocket=_FakeWebSocket(), mark_event_meta_data=mark, sampling_rate=24000)
+    packet = _packet(b"\x01\x02" * 2400)
+    packet["meta_info"].update({"turn_id": 2, "response_uid": "r-2", "response_group_uid": "g-2"})
+    asyncio.run(handler.handle(packet))
+    chunk_marks = [m for m in mark.mark_event_meta_data.values() if m.get("type") != "pre_mark_message"]
+    assert [(m["turn_id"], m["response_uid"], m["response_group_uid"]) for m in chunk_marks] == [(2, "r-2", "g-2")]

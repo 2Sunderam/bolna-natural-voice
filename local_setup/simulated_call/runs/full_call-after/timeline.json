@@ -1,0 +1,115 @@
+{
+  "scenario": "full_call",
+  "turns": [
+    {
+      "caller": "I'm driving right now, so please make it quick. What is this about?",
+      "barge_in_after_ms": null,
+      "caller_end_to_agent_first_audio_ms": 3597
+    },
+    {
+      "caller": "Okay. How much do I owe in total, and what is my loan account number?",
+      "barge_in_after_ms": null,
+      "caller_end_to_agent_first_audio_ms": 1391
+    },
+    {
+      "caller": "Honestly... I lost my job last month. I can't pay this week.",
+      "barge_in_after_ms": null,
+      "caller_end_to_agent_first_audio_ms": 1637
+    },
+    {
+      "caller": "Is there any way you can give me a little more time?",
+      "barge_in_after_ms": null,
+      "caller_end_to_agent_first_audio_ms": 1896
+    },
+    {
+      "caller": "Thank you. That really helps.",
+      "barge_in_after_ms": null,
+      "caller_end_to_agent_first_audio_ms": 2271
+    }
+  ],
+  "events": [
+    {
+      "t": 0.244,
+      "event": "agent_first_audio"
+    },
+    {
+      "t": 7.313,
+      "event": "caller_starts",
+      "text": "I'm driving right now, so please make it quick. What is this about?",
+      "seconds": 4.48
+    },
+    {
+      "t": 11.809,
+      "event": "caller_ends",
+      "text": "I'm driving right now, so please make it quick. What is this about?"
+    },
+    {
+      "t": 15.407,
+      "event": "agent_first_audio"
+    },
+    {
+      "t": 31.916,
+      "event": "caller_starts",
+      "text": "Okay. How much do I owe in total, and what is my loan account number?",
+      "seconds": 4.72
+    },
+    {
+      "t": 36.709,
+      "event": "caller_ends",
+      "text": "Okay. How much do I owe in total, and what is my loan account number?"
+    },
+    {
+      "t": 38.1,
+      "event": "agent_first_audio"
+    },
+    {
+      "t": 50.726,
+      "event": "caller_starts",
+      "text": "Honestly... I lost my job last month. I can't pay this week.",
+      "seconds": 4.72
+    },
+    {
+      "t": 55.522,
+      "event": "caller_ends",
+      "text": "Honestly... I lost my job last month. I can't pay this week."
+    },
+    {
+      "t": 57.159,
+      "event": "agent_first_audio"
+    },
+    {
+      "t": 68.434,
+      "event": "caller_starts",
+      "text": "Is there any way you can give me a little more time?",
+      "seconds": 2.96
+    },
+    {
+      "t": 71.403,
+      "event": "caller_ends",
+      "text": "Is there any way you can give me a little more time?"
+    },
+    {
+      "t": 73.299,
+      "event": "agent_first_audio"
+    },
+    {
+      "t": 83.544,
+      "event": "caller_starts",
+      "text": "Thank you. That really helps.",
+      "seconds": 2.24
+    },
+    {
+      "t": 85.819,
+      "event": "caller_ends",
+      "text": "Thank you. That really helps."
+    },
+    {
+      "t": 88.09,
+      "event": "agent_first_audio"
+    },
+    {
+      "t": 92.732,
+      "event": "call_ends"
+    }
+  ]
+}

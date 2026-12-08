@@ -152,6 +152,12 @@ class DefaultOutputHandler:
                         "is_final_chunk": meta_info.get("end_of_llm_stream", False)
                         and meta_info.get("end_of_synthesizer_stream", False),
                         "sequence_id": meta_info["sequence_id"],
+                        # As on telephony: a streaming voice's marks carry no text, so on a barge-in
+                        # history trimming groups the unheard marks by turn and response. Without these
+                        # it finds no turn and keeps the whole reply, heard or not.
+                        "turn_id": meta_info.get("turn_id"),
+                        "response_uid": meta_info.get("response_uid"),
+                        "response_group_uid": meta_info.get("response_group_uid"),
                         "closing_pause_ms": meta_info.get("closing_pause_ms"),
                         "sent_ts": time.time(),
                         # Feeds the completion watchdog's playout estimate, as on telephony.

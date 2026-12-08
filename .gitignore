@@ -182,3 +182,6 @@ scripts/
 docs/
 GRAPH_AGENT_GUIDE.md
 .env.example
+
+# Redis snapshot written by the local server
+dump.rdb

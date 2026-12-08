@@ -1,0 +1,100 @@
+{
+  "scenario": "barge_in",
+  "turns": [
+    {
+      "caller": "Yes, go ahead.",
+      "barge_in_after_ms": null,
+      "caller_end_to_agent_first_audio_ms": 6067
+    },
+    {
+      "caller": "How much do I still owe in total, and what is my loan account number?",
+      "barge_in_after_ms": null,
+      "caller_end_to_agent_first_audio_ms": 4659
+    },
+    {
+      "caller": "Sorry, wait, can you say that again?",
+      "barge_in_after_ms": 1500,
+      "caller_end_to_agent_first_audio_ms": 3086
+    },
+    {
+      "caller": "Okay, thanks.",
+      "barge_in_after_ms": null,
+      "caller_end_to_agent_first_audio_ms": 20030
+    }
+  ],
+  "events": [
+    {
+      "t": 0.2,
+      "event": "agent_first_audio"
+    },
+    {
+      "t": 6.704,
+      "event": "caller_starts",
+      "text": "Yes, go ahead.",
+      "seconds": 1.52
+    },
+    {
+      "t": 8.308,
+      "event": "caller_ends",
+      "text": "Yes, go ahead."
+    },
+    {
+      "t": 14.376,
+      "event": "agent_first_audio"
+    },
+    {
+      "t": 31.87,
+      "event": "caller_starts",
+      "text": "How much do I still owe in total, and what is my loan account number?",
+      "seconds": 4.4
+    },
+    {
+      "t": 36.216,
+      "event": "caller_ends",
+      "text": "How much do I still owe in total, and what is my loan account number?"
+    },
+    {
+      "t": 40.875,
+      "event": "agent_first_audio"
+    },
+    {
+      "t": 42.398,
+      "event": "caller_starts",
+      "text": "Sorry, wait, can you say that again?",
+      "seconds": 2.88
+    },
+    {
+      "t": 44.326,
+      "event": "clear",
+      "dropped_seconds": 7.35
+    },
+    {
+      "t": 45.204,
+      "event": "caller_ends",
+      "text": "Sorry, wait, can you say that again?"
+    },
+    {
+      "t": 48.29,
+      "event": "agent_first_audio"
+    },
+    {
+      "t": 60.196,
+      "event": "caller_starts",
+      "text": "Okay, thanks.",
+      "seconds": 1.52
+    },
+    {
+      "t": 61.71,
+      "event": "caller_ends",
+      "text": "Okay, thanks."
+    },
+    {
+      "t": 81.74,
+      "event": "agent_first_audio"
+    },
+    {
+      "t": 89.053,
+      "event": "call_ends"
+    }
+  ]
+}

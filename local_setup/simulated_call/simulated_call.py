@@ -12,10 +12,10 @@ Outputs, in --out:
     agent.wav     the agent's audio alone
     timeline.json per-turn timings (caller line end -> agent's first audio) and events
 
-Usage (server running on :5001, agent created from agents/loan_reminder.json):
+Usage (server running on :5001, agent created from agents/loan_reminder_vanilla.json or _after.json):
     .venv/bin/python local_setup/simulated_call/simulated_call.py \
-        --agent-id <id> --scenario local_setup/simulated_call/scenarios/loan_distress.json \
-        --out local_setup/simulated_call/runs/loan_distress-before
+        --agent-id <id> --scenario local_setup/simulated_call/scenarios/full_call.json \
+        --out local_setup/simulated_call/runs/full_call-before
 """
 
 import argparse
@@ -197,7 +197,12 @@ async def run(args):
     load_dotenv(Path(__file__).resolve().parents[2] / ".env")
     scenario = json.loads(Path(args.scenario).read_text())
     cache_dir = Path(__file__).resolve().parent / "caller_audio_cache"
-    lines = [render_caller_line(turn["say"], scenario["caller_voice_id"], cache_dir) for turn in scenario["turns"]]
+    # "speak", when given, is what the caller's voice is sent (it may carry Cartesia tone tags, so a
+    # line like "I lost my job" sounds the way a real caller would say it); "say" is the line itself.
+    lines = [
+        render_caller_line(turn.get("speak", turn["say"]), scenario["caller_voice_id"], cache_dir)
+        for turn in scenario["turns"]
+    ]
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

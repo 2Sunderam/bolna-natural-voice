@@ -1,2 +1,3 @@
 caller_audio_cache/
-runs/
+# Keep each run's call.wav and timeline.json in the repo; agent.wav repeats the agent side of call.wav.
+runs/*/agent.wav
